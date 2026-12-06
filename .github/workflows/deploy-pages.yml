@@ -34,6 +34,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Try to enable Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Best effort: create the Pages site (source: GitHub Actions) with the
+          # workflow token. This usually needs repository administration, which
+          # GITHUB_TOKEN does not have, so a refusal is expected and harmless:
+          # enable Pages once in Settings and re-run this workflow.
+          status=$(curl -sS -o /tmp/pages.json -w '%{http_code}' -X POST \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            -d '{"build_type":"workflow"}' || true)
+          body=$(cat /tmp/pages.json 2>/dev/null || true)
+          case "$status" in
+            201) echo "::notice title=Pages API::Created the Pages site (build_type: workflow)." ;;
+            409) echo "::notice title=Pages API::The Pages site already exists." ;;
+            *) echo "::warning title=Pages API::POST /pages returned $status: $body" ;;
+          esac
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -55,6 +76,35 @@ jobs:
             base_path="/$repo_name/"
           fi
           echo "VITE_BASE_PATH=$base_path" >> "$GITHUB_ENV"
+
+      - name: Check the Convex URL setting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL || secrets.VITE_CONVEX_URL }}
+          VITE_CONVEX_URL_VAR: ${{ vars.VITE_CONVEX_URL }}
+        run: |
+          if [ -z "$VITE_CONVEX_URL" ]; then
+            echo "::warning title=VITE_CONVEX_URL::Missing from repository variables and secrets; the site will show the setup screen."
+            exit 0
+          fi
+          echo "::notice title=VITE_CONVEX_URL::Configured for this build."
+          if [ -n "$VITE_CONVEX_URL_VAR" ]; then
+            exit 0
+          fi
+          # The URL came from a secret. Mirror it into a repository variable so
+          # the setting the site asks for exists. The value is public (it ships
+          # in the JS bundle), and it is never echoed to the logs.
+          status=$(curl -sS -o /tmp/variable.json -w '%{http_code}' -X POST \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/variables" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            --data "{\"name\":\"VITE_CONVEX_URL\",\"value\":\"$VITE_CONVEX_URL\"}" || true)
+          if [ "$status" = "201" ]; then
+            echo "::notice title=VITE_CONVEX_URL::Mirrored the existing secret into a repository variable."
+          else
+            echo "::warning title=VITE_CONVEX_URL::Could not create the repository variable (HTTP $status): $(cat /tmp/variable.json 2>/dev/null)"
+          fi
 
       - name: Build
         env:
