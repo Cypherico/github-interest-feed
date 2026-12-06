@@ -74,6 +74,13 @@ jobs:
             echo "::error title=Convex URL missing::Set the VITE_CONVEX_URL repository variable to the deployment URL from .env.local, then re-run this workflow. Refusing to publish a setup screen in place of the app."
             exit 1
           fi
+          case "$VITE_CONVEX_URL" in
+            https://*) ;;
+            *)
+              echo "::error title=Convex URL invalid::VITE_CONVEX_URL must be an https:// deployment URL such as https://<deployment>.convex.cloud. A local http://127.0.0.1:3210 backend cannot be reached from the published site."
+              exit 1
+              ;;
+          esac
 
       - name: Build
         env:
@@ -88,7 +95,10 @@ jobs:
           cp dist/index.html dist/404.html
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        # No .nojekyll is needed: deploy-pages serves this artifact directly
+        # (there is no Jekyll processing), no built path starts with an
+        # underscore, and upload-pages-artifact excludes hidden files anyway.
+        uses: actions/upload-pages-artifact@v4
         with:
           path: dist
 
