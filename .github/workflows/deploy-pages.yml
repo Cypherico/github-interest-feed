@@ -48,7 +48,7 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/json" \
             -d '{"build_type":"workflow"}' || true)
-          body=$(cat /tmp/pages.json 2>/dev/null || true)
+          body=$(tr -d '\r\n' < /tmp/pages.json 2>/dev/null || true)
           case "$status" in
             201) echo "::notice title=Pages API::Created the Pages site (build_type: workflow)." ;;
             409) echo "::notice title=Pages API::The Pages site already exists." ;;
@@ -84,7 +84,20 @@ jobs:
           VITE_CONVEX_URL_VAR: ${{ vars.VITE_CONVEX_URL }}
         run: |
           if [ -z "$VITE_CONVEX_URL" ]; then
-            echo "::warning title=VITE_CONVEX_URL::Missing from repository variables and secrets; the site will show the setup screen."
+            probe=$(curl -sS -o /tmp/probe.json -w '%{http_code}' -X POST \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/variables" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d '{"name":"PAGES_API_PROBE","value":"probe"}' || true)
+            probe_body=$(tr -d '\r\n' < /tmp/probe.json 2>/dev/null || true)
+            echo "::warning title=VITE_CONVEX_URL::Missing from repository variables and secrets. Writing a repository variable returned $probe: $probe_body"
+            if [ "$probe" = "201" ]; then
+              curl -sS -o /dev/null -X DELETE \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/variables/PAGES_API_PROBE" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" || true
+            fi
             exit 0
           fi
           echo "::notice title=VITE_CONVEX_URL::Configured for this build."
