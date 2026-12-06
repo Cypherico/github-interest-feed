@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { getSessionUser } from "../_lib/auth.js";
+import { getViewerId } from "../_lib/auth.js";
 import {
   githubHeaders,
   mapItem,
@@ -17,17 +17,6 @@ import {
 const SAVE_CHUNK = 100;
 const SNAPSHOT_CHUNK = 50;
 
-async function viewerId(req: VercelRequest): Promise<string | null> {
-  try {
-    const v: unknown = await getSessionUser(req);
-    if (!v || typeof v !== "object") return null;
-    const record = v as { user?: { _id?: string }; _id?: string };
-    return record.user?._id ?? record._id ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Import a user's public GitHub stars as an instant taste profile: every
  * starred project becomes an implicit 4/5 rating the feed learns from right
@@ -38,7 +27,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  const userId = await viewerId(req);
+  const userId = await getViewerId(req);
   if (!userId)
     return res.status(401).json({ error: "Sign in to import stars." });
 

@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { isCronRequest } from "../_lib/auth.js";
 import { githubHeaders, rateLimitResetAt } from "../_lib/github.js";
 import { recordStarSnapshots, reposToRefresh } from "../_lib/store.js";
 
@@ -43,16 +44,6 @@ async function fetchStarCount(target: SnapshotTarget): Promise<{
   }
 }
 
-function cronAllowed(req: VercelRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    return req.headers.authorization === `Bearer ${secret}`;
-  }
-  // Vercel Cron sends this header; without a configured secret it is the
-  // only signal that the call came from the scheduler.
-  return req.headers["x-vercel-cron"] === "1";
-}
-
 /**
  * Daily heartbeat for star velocity: refresh live star counts for the
  * catalog's fastest movers and newest arrivals so growth can be diffed even
@@ -63,7 +54,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  if (!cronAllowed(req)) {
+  if (!isCronRequest(req)) {
     return res.status(401).json({ error: "Cron only." });
   }
 

@@ -151,3 +151,27 @@ export async function verifyOtp(
   await sql.query("DELETE FROM email_otps WHERE email = $1", [email]);
   return "ok";
 }
+
+/** Best-effort viewer id: null when signed out or the lookup fails. */
+export async function getViewerId(req: VercelRequest): Promise<string | null> {
+  try {
+    const user = await getSessionUser(req);
+    return user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** True for Vercel Cron invocations (or a matching shared secret). */
+export function isCronRequest(req: VercelRequest): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (secret) {
+    return req.headers.authorization === `Bearer ${secret}`;
+  }
+  // Vercel's documented cron markers. Spoofable, but these endpoints only
+  // refresh public data — set CRON_SECRET if you want a shared secret.
+  const schedule = req.headers["x-vercel-cron-schedule"];
+  if (typeof schedule === "string" && schedule.length > 0) return true;
+  const ua = req.headers["user-agent"] ?? "";
+  return typeof ua === "string" && ua.startsWith("vercel-cron/");
+}

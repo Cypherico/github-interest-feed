@@ -1,17 +1,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { getSql } from "../_lib/db.js";
 import { toProject } from "../_lib/models.js";
-import { getSessionUser } from "../_lib/auth.js";
+import { getViewerId } from "../_lib/auth.js";
 import { allRepos, interactionsForUser } from "../_lib/store.js";
-
-async function viewerId(req: VercelRequest): Promise<string | null> {
-  try {
-    const user = await getSessionUser(req);
-    return user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
 
 function validIds(ids: number[]): number[] {
   return [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0);
@@ -43,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (rows.length === 0) return res.status(200).json(null);
   const collection = rows[0];
 
-  const viewer = await viewerId(req);
+  const viewer = await getViewerId(req);
   if (!collection.is_public && collection.user_id !== viewer) {
     return res.status(200).json(null);
   }

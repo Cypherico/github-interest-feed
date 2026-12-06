@@ -1,20 +1,11 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { getSql } from "../_lib/db.js";
-import { getSessionUser } from "../_lib/auth.js";
+import { getViewerId } from "../_lib/auth.js";
 import { allRepos, interactionsForUser } from "../_lib/store.js";
 import { toProject } from "../_lib/models.js";
 
 /** How many projects a public shelf shows. */
 const SHELF_SIZE = 12;
-
-async function viewerId(req: VercelRequest): Promise<string | null> {
-  try {
-    const user = await getSessionUser(req);
-    return user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "GET") {
@@ -33,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   )) as unknown as { is_public: boolean | null; bio: string | null }[];
   const profile = profiles[0];
 
-  const viewer = await viewerId(req);
+  const viewer = await getViewerId(req);
   const isOwner = viewer === targetUserId;
   if (profile?.is_public !== true && !isOwner) {
     return res.status(200).json(null);

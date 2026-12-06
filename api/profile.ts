@@ -1,18 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { getSql } from "./_lib/db.js";
-import { getSessionUser } from "./_lib/auth.js";
-
-async function viewerId(req: VercelRequest): Promise<string | null> {
-  try {
-    const user = await getSessionUser(req);
-    return user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
+import { getViewerId } from "./_lib/auth.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const userId = await viewerId(req);
+  const userId = await getViewerId(req);
   if (!userId) return res.status(401).json({ error: "Sign in first." });
   const sql = await getSql();
 

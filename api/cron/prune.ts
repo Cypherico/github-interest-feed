@@ -1,17 +1,10 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { isCronRequest } from "../_lib/auth.js";
 import { getSql } from "../_lib/db.js";
 
 /** Star history keeps enough runway for growth diffs — not forever. */
 const HISTORY_RETENTION_DAYS = 90;
 const PRUNE_BATCH = 500;
-
-function cronAllowed(req: VercelRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    return req.headers.authorization === `Bearer ${secret}`;
-  }
-  return req.headers["x-vercel-cron"] === "1";
-}
 
 /** Daily hygiene: old star-history rows are pruned in bounded passes. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -19,7 +12,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  if (!cronAllowed(req)) {
+  if (!isCronRequest(req)) {
     return res.status(401).json({ error: "Cron only." });
   }
 
