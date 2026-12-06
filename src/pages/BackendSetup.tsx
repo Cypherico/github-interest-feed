@@ -95,12 +95,22 @@ export function BackendSetup() {
 
         <p className="mt-6 max-w-2xl text-xs leading-relaxed text-muted-foreground">
           No local setup is involved: the deploy in GitHub Actions does all of
-          it. If the backend already exists and was deployed elsewhere, point
-          the build at its URL instead — the{" "}
+          it, and if it stops, its error names the key permission or step that
+          failed. If the backend already exists and was deployed elsewhere,
+          point the build at its URL instead — the{" "}
           <code className="font-mono text-foreground">VITE_CONVEX_URL</code>{" "}
           repository variable, or{" "}
           <code className="font-mono text-foreground">convex-url.txt</code>{" "}
           committed in the repository.
+        </p>
+        <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          Guest sign-in works as soon as the backend is connected. Email sign-in
+          codes are sent through the Freebuff integrations gateway, so they also
+          need{" "}
+          <code className="font-mono text-foreground">
+            VL Y_INTEGRATION_KEY
+          </code>{" "}
+          on the deployment.
         </p>
       </main>
     </div>

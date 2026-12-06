@@ -1,37 +1,26 @@
 name: Deploy to GitHub Pages
 
 # GitHub Pages serves the static Vite build of Gitbook. The feed, accounts and
-# ratings live in Convex, a separate cloud backend, and this build reaches it
-# through the deployment URL that is baked in at build time.
+# ratings live in Convex, a separate cloud backend; this build reaches it
+# through the deployment URL baked in at build time.
 #
-# Nothing here needs a local environment: this workflow is the whole build and
-# deploy, and every setting below is a click or a secret on GitHub itself.
-#
-# One-time setup in the repository settings:
+# No local environment is needed. The one-time setup, all in GitHub settings:
 #   1. Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
 #   2. Connect a Convex backend, either way:
-#        a. the complete path: add a Convex production deploy key (in the
-#           dashboard, on the deployment: Settings -> Deploy Keys, allowed to
-#           deploy code and to read and write environment variables) as the
-#           CONVEX_DEPLOY_KEY Actions secret, then re-run this workflow
-#           (a new secret does not start a run). It then pushes src/convex/*
-#           to that deployment, creates its auth signing keys on the first
-#           run, and bakes its URL into the site; or
-#        b. the frontend-only path: the VITE_CONVEX_URL Actions variable, or
-#           the URL committed in convex-url.txt, points the build at a
-#           deployment that is already provisioned elsewhere.
-#      The deployment URL is public (it ships in the JavaScript bundle), so
-#      none of the three is a secret in the usual sense. A deploy key wins
-#      when more than one is set.
-#   3. Without either, this workflow still publishes the site, in setup mode:
-#      one page that says the backend is missing, instead of a blank 404.
-#      Connect it and push to publish the app.
+#        a. the complete path: a production deploy key in the
+#           CONVEX_DEPLOY_KEY secret, then re-run this workflow. It deploys
+#           src/convex/*, creates the deployment's auth signing keys on the
+#           first run and bakes the deployment URL in; or
+#        b. the frontend-only path: the VITE_CONVEX_URL variable, or the URL
+#           in convex-url.txt, for a backend that is already deployed.
+#      A deploy key wins when more than one is set. The URL is public — it
+#      ships in the JavaScript bundle — so none of them is a secret.
+#   3. Without either the site still publishes, in setup mode; connect it and
+#      push to publish the app. README.md, Deploying, has the detail.
 #
-# This workflow cannot enable Pages by itself: POST /repos/{repo}/pages
-# returns 403 "Resource not accessible by integration" for GITHUB_TOKEN,
-# which is not a repository administrator. Enabling Pages is one click in the
-# repository settings; changing a setting does not trigger the workflow, but
-# a later push does.
+# This workflow cannot enable Pages itself: POST /repos/{repo}/pages returns
+# 403 "Resource not accessible by integration" for GITHUB_TOKEN, which is not
+# a repository administrator; that click is the one thing left to a person.
 
 on:
   push:
@@ -133,9 +122,14 @@ jobs:
           # Convex Auth redirects users back to SITE_URL, so set the Pages
           # address every deploy. The signing keypair is different: generate
           # it only when the deployment has none, because rotating it would
-          # sign every current user out.
+          # sign every current user out. Capture the list first: a CLI failure
+          # must fail this step, never look like a missing key.
           npx convex env set SITE_URL "$SITE_URL"
-          if npx convex env list --names-only | grep -qx 'JWT_PRIVATE_KEY'; then
+          if ! names="$(npx convex env list --names-only)"; then
+            echo "::error::Could not list the deployment's environment variables; nothing was changed."
+            exit 1
+          fi
+          if grep -qx 'JWT_PRIVATE_KEY' <<< "$names"; then
             echo "The deployment already has its auth keys; leaving them alone."
             exit 0
           fi
