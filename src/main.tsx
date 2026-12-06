@@ -1,5 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
+import { Wordmark } from "@/components/wordmark";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
@@ -99,33 +100,75 @@ const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
 
 function MissingBackend() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border">
+        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-6">
+          <Wordmark />
+          <span className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
+            GitHub Pages
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-3xl px-6 pt-16 pb-20 sm:pt-24">
         <p className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
-          Gitbook
+          Preview build · backend not connected
         </p>
-        <h1 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">
-          Connect the Convex backend
+        <h1 className="mt-5 max-w-xl text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-4xl">
+          This site is live. The feed needs its backend.
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          This build was published without a deployment URL. Set{" "}
-          <code className="font-mono text-foreground">VITE_CONVEX_URL</code> as
-          an Actions variable in the repository (the same value as{" "}
-          <code className="font-mono text-foreground">VITE_CONVEX_URL</code> in
-          <code className="font-mono text-foreground">.env.local</code>), then
-          re-run the &ldquo;Deploy to GitHub Pages&rdquo; workflow.
+        <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted-foreground">
+          Gitbook&rsquo;s projects, accounts and ratings live in Convex, a
+          separate cloud backend. This build was published without its
+          deployment URL, so the page loads but the feed cannot.
         </p>
-      </div>
-    </main>
+
+        <ol className="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
+          <li className="bg-background p-5">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
+              01
+            </span>
+            <h2 className="mt-3 text-sm font-medium">
+              Copy the deployment URL
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              In your Convex dashboard, open the project and copy Settings →
+              Deployment URL. It looks like:
+            </p>
+            <code className="mt-2 block truncate font-mono text-[12px] text-foreground">
+              https://name.convex.cloud
+            </code>
+          </li>
+          <li className="bg-background p-5">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
+              02
+            </span>
+            <h2 className="mt-3 text-sm font-medium">Commit it here</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Paste it into{" "}
+              <code className="font-mono text-[12px] text-foreground">
+                convex-url.txt
+              </code>{" "}
+              in this repository and commit. The deploy runs by itself — no
+              local setup.
+            </p>
+          </li>
+        </ol>
+
+        <p className="mt-6 max-w-xl text-xs leading-relaxed text-muted-foreground">
+          The <code className="font-mono text-foreground">VITE_CONVEX_URL</code>{" "}
+          repository variable works too and wins if both are set. The URL is
+          public — it ships in the JavaScript bundle — so committing it is fine.
+        </p>
+      </main>
+    </div>
   );
 }
 
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   return (
-    <RootErrorBoundary key={location.pathname}>
-      {children}
-    </RootErrorBoundary>
+    <RootErrorBoundary key={location.pathname}>{children}</RootErrorBoundary>
   );
 }
 
@@ -151,7 +194,6 @@ function RouteSyncer() {
 
   return null;
 }
-
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

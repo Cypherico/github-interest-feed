@@ -1,26 +1,30 @@
 name: Deploy to GitHub Pages
 
-# GitHub Pages hosts the static Vite build. The Convex backend is not hosted
-# here: the browser talks to the deployment named by VITE_CONVEX_URL.
+# GitHub Pages serves the static Vite build of Gitbook. The feed, accounts and
+# ratings live in Convex, a separate cloud backend, and this build reaches it
+# through the deployment URL that is baked in at build time.
+#
+# Nothing here needs a local environment: this workflow is the whole build and
+# deploy, and each setting below is a click or an edit on GitHub itself.
 #
 # One-time setup in the repository settings:
 #   1. Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
-#   2. Settings -> Secrets and variables -> Actions -> Variables:
-#      VITE_CONVEX_URL = the deployment URL from your local .env.local.
-#   3. Actions -> Deploy to GitHub Pages -> Re-run all jobs. Changing a
-#      setting does not trigger the workflow by itself.
+#   2. Give the build the Convex deployment URL, either way:
+#        a. edit convex-url.txt here on GitHub and commit it — the commit
+#           deploys by itself; or
+#        b. Settings -> Secrets and variables -> Actions -> Variables:
+#           VITE_CONVEX_URL = https://<deployment>.convex.cloud.
+#      The deployment URL is public (it ships in the JavaScript bundle), so
+#      committing it is fine. The variable wins if both are set.
+#   3. Without either, this workflow still publishes the site, in setup mode:
+#      one page that says the backend is missing instead of a blank 404.
+#      Add the URL and push (or re-run) to turn it into the app.
 #
-# Steps 1 and 2 are both required: without step 1 the deploy job stops with
-# 404 "Ensure GitHub Pages has been enabled"; without step 2 this workflow
-# stops before Build with "Convex URL missing", rather than publishing a
-# setup screen.
-#
-# This workflow cannot do either step itself: POST /repos/{repo}/pages and
-# POST /repos/{repo}/actions/variables both return 403 "Resource not
-# accessible by integration" for GITHUB_TOKEN, which is not a repository
-# administrator. A classic repo-scoped token (or managing the Pages settings
-# as an admin/maintainer) can create Pages; a collaborator can manage
-# repository variables.
+# This workflow cannot enable Pages by itself: POST /repos/{repo}/pages
+# returns 403 "Resource not accessible by integration" for GITHUB_TOKEN,
+# which is not a repository administrator. Enabling Pages is one click in the
+# repository settings; changing a setting does not trigger the workflow, but
+# a later push does.
 
 on:
   push:
@@ -40,8 +44,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Read once for the guard and the build. The deployment URL is public
-      # (it ships in the JS bundle), so a repository variable is enough.
+      # The repository variable, if it is set. The resolve step below reads
+      # convex-url.txt only when this is empty.
       VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
     steps:
       - name: Checkout
@@ -69,12 +73,27 @@ jobs:
           fi
           echo "VITE_BASE_PATH=$base_path" >> "$GITHUB_ENV"
 
-      - name: Require the Convex URL
+      - name: Resolve the Convex URL
         run: |
-          if [ -z "$VITE_CONVEX_URL" ]; then
-            echo "::error title=Convex URL missing::Set the VITE_CONVEX_URL repository variable to the deployment URL from .env.local, then re-run this workflow. Refusing to publish a setup screen in place of the app."
-            exit 1
+          # The variable wins; convex-url.txt is the copy a repository owner
+          # can edit in the browser without any local setup.
+          url="${VITE_CONVEX_URL:-}"
+          if [ -z "$url" ] && [ -f convex-url.txt ]; then
+            url="$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' convex-url.txt | head -n 1 | tr -d '[:space:]')"
           fi
+          if [ -z "$url" ]; then
+            echo "::warning title=Convex backend not connected::Publishing in setup mode. Add the deployment URL to convex-url.txt (or the VITE_CONVEX_URL repository variable) and push to publish the app."
+            exit 0
+          fi
+          url="${url%/}"
+          case "$url" in
+            https://*.convex.cloud) ;;
+            *)
+              echo "::error title=Convex URL invalid::VITE_CONVEX_URL must be the https://<deployment>.convex.cloud URL from your Convex dashboard, not a local backend."
+              exit 1
+              ;;
+          esac
+          echo "VITE_CONVEX_URL=$url" >> "$GITHUB_ENV"
 
       - name: Build
         run: npm run build

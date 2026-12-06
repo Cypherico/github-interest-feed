@@ -1,0 +1,14 @@
+# The GitHub Pages build reads Gitbook's Convex deployment URL from this file.
+# Paste the URL below and commit — the deploy workflow runs by itself, with no
+# local setup.
+#
+# Where to find it: in your Convex dashboard, open the project and copy
+# Settings -> Deployment URL. It looks like https://happy-otter-123.convex.cloud
+#
+# The URL is public — it ships in the JavaScript bundle — so committing it is
+# fine. It must be an https://<deployment>.convex.cloud URL; a local
+# http://127.0.0.1:3210 backend cannot be reached from the published site.
+#
+# You can also set the VITE_CONVEX_URL repository variable instead. The
+# variable wins if both are set. Without either, the site still deploys, in
+# setup mode: one page that explains what is missing, instead of a 404.

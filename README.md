@@ -64,12 +64,12 @@ Sign up or log in with an email code, or start rating immediately as a guest. Ei
 
 All source lives under `src/`:
 
-| Path | What lives there |
-| --- | --- |
-| `src/pages` | Landing, Feed (Explore), Dashboard (Saved), Collections, Profile, Wrapped, Auth |
-| `src/components` | App chrome (`app-header`, `wordmark`), feed cards, shadcn primitives in `ui/` |
-| `src/convex` | Schema, feed ranking (`feed.ts`), GitHub ingestion (`github.ts`), auth |
-| `src/lib` | Safe Markdown renderer for READMEs, formatting helpers |
+| Path             | What lives there                                                                |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `src/pages`      | Landing, Feed (Explore), Dashboard (Saved), Collections, Profile, Wrapped, Auth |
+| `src/components` | App chrome (`app-header`, `wordmark`), feed cards, shadcn primitives in `ui/`   |
+| `src/convex`     | Schema, feed ranking (`feed.ts`), GitHub ingestion (`github.ts`), auth          |
+| `src/lib`        | Safe Markdown renderer for READMEs, formatting helpers                          |
 
 # Implementation
 
@@ -98,6 +98,17 @@ bun run dev            # starts the Vite dev server
 ```
 
 Client environment variables (`CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL`) are project-specific. The Convex deployment carries its own secrets (auth keys, and optionally `GITHUB_TOKEN` for higher GitHub API rate limits).
+
+# Deploying
+
+GitHub Pages serves the static build. Nothing runs locally: the build and deploy happen in GitHub Actions.
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+   The workflow cannot do this itself — its token is not a repository administrator — so it is a one-time click.
+2. **Give the build its backend URL.** Edit `convex-url.txt` in the repository (GitHub's web editor is enough) and paste the Convex deployment URL from the dashboard's _Settings → Deployment URL_. Commit — the commit deploys by itself. The `VITE_CONVEX_URL` repository variable works too and wins if both are set.
+3. **Or do nothing:** without the URL the site still publishes, in setup mode — one page explaining what is missing, instead of a 404.
+
+The deployment URL is public — it ships in the JavaScript bundle — so committing it is fine. It must be `https://<deployment>.convex.cloud`; a local backend (`http://127.0.0.1:3210`) cannot be reached from the published site.
 
 # Contributing
 
