@@ -33,19 +33,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const raw = req.query.id;
   const id = Array.isArray(raw) ? (raw[0] ?? "") : (raw ?? "");
-  if (!id) return res.status(200).json({ collection: null });
+  if (!id) return res.status(200).json(null);
   const sql = await getSql();
 
   const rows = (await sql.query(
     "SELECT * FROM collections WHERE id = $1 LIMIT 1",
     [id],
   )) as unknown as CollectionRow[];
-  if (rows.length === 0) return res.status(200).json({ collection: null });
+  if (rows.length === 0) return res.status(200).json(null);
   const collection = rows[0];
 
   const viewer = await viewerId(req);
   if (!collection.is_public && collection.user_id !== viewer) {
-    return res.status(200).json({ collection: null });
+    return res.status(200).json(null);
   }
 
   const owners = (await sql.query(
@@ -77,13 +77,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   });
 
   return res.status(200).json({
-    collection: {
-      name: collection.name,
-      description: collection.description ?? null,
-      isPublic: collection.is_public,
-      ownerName,
-      ownerUserId: collection.user_id,
-      items,
-    },
+    name: collection.name,
+    description: collection.description ?? null,
+    isPublic: collection.is_public,
+    ownerName,
+    ownerUserId: collection.user_id,
+    items,
   });
 }
