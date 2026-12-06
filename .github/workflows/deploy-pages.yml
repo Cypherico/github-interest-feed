@@ -11,7 +11,8 @@ name: Deploy to GitHub Pages
 #
 # Without step 1 the build still runs, but the deploy job stops with
 # "Failed to create deployment (status: 404) ... Ensure GitHub Pages has been
-# enabled". Without step 2 the site publishes, but shows a setup screen.
+# enabled". Without step 2 the build fails with "Convex URL missing" rather
+# than publishing a setup screen in place of the app.
 #
 # Neither step can be done by this workflow: POST /repos/{repo}/pages and
 # POST /repos/{repo}/actions/variables both return 403 "Resource not
@@ -69,7 +70,8 @@ jobs:
           VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL || secrets.VITE_CONVEX_URL }}
         run: |
           if [ -z "$VITE_CONVEX_URL" ]; then
-            echo "::warning title=Convex URL missing::Set the VITE_CONVEX_URL repository variable to the deployment URL from .env.local. The site is built but shows a setup screen until it is set."
+            echo "::error title=Convex URL missing::Set the VITE_CONVEX_URL repository variable to the deployment URL from .env.local, then re-run this workflow. Refusing to publish a setup screen in place of the app."
+            exit 1
           fi
           npm run build
 
