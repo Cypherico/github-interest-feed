@@ -1,6 +1,5 @@
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
-import { BackendSetup } from "@/pages/BackendSetup";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
@@ -19,6 +18,13 @@ const SharedCollection = lazy(() => import("./pages/SharedCollection.tsx"));
 const Profile = lazy(() => import("./pages/Profile.tsx"));
 const Wrapped = lazy(() => import("./pages/Wrapped.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+// The setup page is only ever rendered when there is no backend, so it
+// lives in its own chunk: a configured build never sends it to a visitor.
+const BackendSetup = lazy(() =>
+  import("@/pages/BackendSetup").then((module) => ({
+    default: module.BackendSetup,
+  })),
+);
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -203,7 +209,9 @@ createRoot(document.getElementById("root")!).render(
           <Toaster />
         </ConvexAuthProvider>
       ) : (
-        <BackendSetup />
+        <Suspense fallback={<RouteLoading />}>
+          <BackendSetup />
+        </Suspense>
       )}
     </RootErrorBoundary>
   </StrictMode>,

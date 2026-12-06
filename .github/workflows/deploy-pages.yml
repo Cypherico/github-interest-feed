@@ -13,9 +13,10 @@ name: Deploy to GitHub Pages
 #        a. the complete path: add a Convex production deploy key (in the
 #           dashboard, on the deployment: Settings -> Deploy Keys, allowed to
 #           deploy code and to read and write environment variables) as the
-#           CONVEX_DEPLOY_KEY Actions secret. This workflow then pushes
-#           src/convex/* to that deployment, creates its auth signing keys on
-#           the first run, and bakes its URL into the site; or
+#           CONVEX_DEPLOY_KEY Actions secret, then re-run this workflow
+#           (a new secret does not start a run). It then pushes src/convex/*
+#           to that deployment, creates its auth signing keys on the first
+#           run, and bakes its URL into the site; or
 #        b. the frontend-only path: the VITE_CONVEX_URL Actions variable, or
 #           the URL committed in convex-url.txt, points the build at a
 #           deployment that is already provisioned elsewhere.
@@ -71,12 +72,15 @@ jobs:
           # user sites (<owner>.github.io) from the domain root.
           repo_name="${GITHUB_REPOSITORY#*/}"
           owner="${GITHUB_REPOSITORY%%/*}"
-          if [ "$repo_name" = "$owner.github.io" ]; then
+          # GitHub Pages hosts are lowercase, and `<owner>.github.io` is a
+          # user site however the owner's name is cased.
+          host="$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]').github.io"
+          if [ "$(printf '%s' "$repo_name" | tr '[:upper:]' '[:lower:]')" = "$host" ]; then
             base_path="/"
-            site_url="https://$owner.github.io"
+            site_url="https://$host"
           else
             base_path="/$repo_name/"
-            site_url="https://$owner.github.io/$repo_name"
+            site_url="https://$host/$repo_name"
           fi
           echo "VITE_BASE_PATH=$base_path" >> "$GITHUB_ENV"
           echo "SITE_URL=$site_url" >> "$GITHUB_ENV"
@@ -121,20 +125,21 @@ jobs:
           npx convex deploy --yes --cmd 'npm run build' --cmd-url-env-var-name VITE_CONVEX_URL
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Initialize the deployment's auth keys
+      - name: Configure the deployment's auth
         if: steps.backend.outputs.deployed == 'true'
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: |
-          # Convex Auth signs its own sessions, so a fresh deployment needs a
-          # signing keypair. Generate one only when the deployment has none:
-          # rotating a live one would sign every current user out.
+          # Convex Auth redirects users back to SITE_URL, so set the Pages
+          # address every deploy. The signing keypair is different: generate
+          # it only when the deployment has none, because rotating it would
+          # sign every current user out.
+          npx convex env set SITE_URL "$SITE_URL"
           if npx convex env list --names-only | grep -qx 'JWT_PRIVATE_KEY'; then
             echo "The deployment already has its auth keys; leaving them alone."
             exit 0
           fi
           node .github/scripts/create-auth-keys.mjs
-          npx convex env set SITE_URL "$SITE_URL"
 
       - name: Build
         if: steps.backend.outputs.deployed != 'true'

@@ -1,4 +1,52 @@
+import type { ReactNode } from "react";
+
 import { Wordmark } from "@/components/wordmark";
+
+const STEPS: { number: string; title: string; body: ReactNode }[] = [
+  {
+    number: "01",
+    title: "Create the backend",
+    body: (
+      <>
+        At{" "}
+        <a
+          className="underline underline-offset-4"
+          href="https://dashboard.convex.dev"
+          target="_blank"
+          rel="noreferrer"
+        >
+          dashboard.convex.dev
+        </a>
+        , create a free project, then create or open its production deployment.
+      </>
+    ),
+  },
+  {
+    number: "02",
+    title: "Generate a deploy key",
+    body: (
+      <>
+        On that deployment: Settings → Deploy Keys. Allow it to deploy code and
+        to read and write environment variables, then copy the key.
+      </>
+    ),
+  },
+  {
+    number: "03",
+    title: "Add it as a secret",
+    body: (
+      <>
+        Settings → Secrets and variables → Actions → Secrets:{" "}
+        <code className="font-mono text-[12px] text-foreground">
+          CONVEX_DEPLOY_KEY
+        </code>
+        . Then re-run Actions → Deploy to GitHub Pages — a new secret does not
+        start a run by itself. That deploy pushes the backend, creates its auth
+        keys and points this page at the app.
+      </>
+    ),
+  },
+];
 
 /**
  * Shown when the build has no Convex deployment URL. GitHub Pages can serve
@@ -32,49 +80,17 @@ export function BackendSetup() {
         </p>
 
         <ol className="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
-          <li className="bg-background p-5">
-            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
-              01
-            </span>
-            <h2 className="mt-3 text-sm font-medium">Create the backend</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              At{" "}
-              <a
-                className="underline underline-offset-4"
-                href="https://dashboard.convex.dev"
-                target="_blank"
-                rel="noreferrer"
-              >
-                dashboard.convex.dev
-              </a>
-              , create a free project, then open its production deployment.
-            </p>
-          </li>
-          <li className="bg-background p-5">
-            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
-              02
-            </span>
-            <h2 className="mt-3 text-sm font-medium">Generate a deploy key</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              On that deployment: Settings → Deploy Keys. Allow it to deploy
-              code and to read and write environment variables, then copy the
-              key.
-            </p>
-          </li>
-          <li className="bg-background p-5">
-            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
-              03
-            </span>
-            <h2 className="mt-3 text-sm font-medium">Add it as a secret</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Settings → Secrets and variables → Actions → Secrets:{" "}
-              <code className="font-mono text-[12px] text-foreground">
-                CONVEX_DEPLOY_KEY
-              </code>
-              . The next deploy pushes the backend, creates its auth keys and
-              points this page at the app.
-            </p>
-          </li>
+          {STEPS.map((step) => (
+            <li key={step.number} className="bg-background p-5">
+              <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
+                {step.number}
+              </span>
+              <h2 className="mt-3 text-sm font-medium">{step.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {step.body}
+              </p>
+            </li>
+          ))}
         </ol>
 
         <p className="mt-6 max-w-2xl text-xs leading-relaxed text-muted-foreground">
