@@ -103,6 +103,8 @@ Vercel + Neon is the supported path, and it needs no special settings:
 2. In the Vercel project: **Storage → Connect → Neon**, all defaults. This sets `DATABASE_URL`.
 3. Deploy. The first API request creates all tables automatically — there is no migration step.
 
+If you connect Neon after the site was already deployed, redeploy afterwards: environment variables only reach new deployments, so the old deployment still has no `DATABASE_URL`. For local development with real data, run `vercel env pull .env.local` once and then `vercel dev`.
+
 Optional environment variables: `GITHUB_TOKEN` (higher GitHub rate limits for discovery and ingestion), `RESEND_API_KEY` and `RESEND_FROM` (email sign-in codes — without them guest sign-in works and email sign-in says it is not set up), `CRON_SECRET` (locks the two daily cron routes to Vercel Cron). `vercel.json` schedules the daily star-snapshot refresh and star-history prune.
 
 # Contributing
