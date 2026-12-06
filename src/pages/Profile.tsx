@@ -1,16 +1,24 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useCallback } from "react";
+import { apiFetch, revalidateAll, useApiQuery } from "@/lib/api";
 import { motion } from "framer-motion";
-import { Copy, ExternalLink, Globe, Lock, Star, TrendingUp } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  Globe,
+  Lock,
+  Star,
+  TrendingUp,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Loading } from "@/components/feed/loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Wordmark } from "@/components/wordmark";
-import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
+import type { PublicProfileData } from "@/components/feed/types";
 import { errorText, formatCompact } from "@/lib/format";
 
 export default function Profile() {
@@ -19,17 +27,25 @@ export default function Profile() {
 
   // Malformed ids are handled server-side: the query returns null and the page
   // below says "not public" instead of crashing on argument validation.
-  const profile = useQuery(
-    api.collections.publicProfile,
-    userId ? { userId } : "skip",
+  const profile = useApiQuery<PublicProfileData | null>(
+    userId ? `/api/profile/${userId}` : null,
   );
   // Owner-only settings: skipped entirely for signed-out viewers so the
   // public page works without an account.
-  const mine = useQuery(
-    api.collections.myProfile,
-    isAuthenticated ? {} : "skip",
+  const mine = useApiQuery<{ isPublic: boolean; bio: string | null }>(
+    isAuthenticated ? "/api/profile" : null,
   );
-  const setProfile = useMutation(api.collections.setProfile);
+  const setProfile = useCallback(
+    (args: { isPublic: boolean; bio?: string }) =>
+      apiFetch<{ isPublic: boolean }>("/api/profile", {
+        method: "PATCH",
+        body: JSON.stringify(args),
+      }).then((result) => {
+        revalidateAll();
+        return result;
+      }),
+    [],
+  );
 
   const [bio, setBio] = useState<string | null>(null);
   const bioValue = bio ?? mine?.bio ?? "";
@@ -83,7 +99,9 @@ export default function Profile() {
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-6">
               <div>
                 <p className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
-                  {profile.isPublic ? "Public shelf" : "Private shelf · preview"}
+                  {profile.isPublic
+                    ? "Public shelf"
+                    : "Private shelf · preview"}
                 </p>
                 <h1 className="mt-3 text-3xl font-semibold tracking-tight">
                   {profile.name}

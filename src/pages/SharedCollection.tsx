@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router";
-import { useQuery } from "convex/react";
+import { useApiQuery } from "@/lib/api";
 import { motion } from "framer-motion";
 import { ExternalLink, Star } from "lucide-react";
 
@@ -7,16 +7,15 @@ import { Loading } from "@/components/feed/loading";
 import { LanguageDot, TopicChips } from "@/components/feed/project-parts";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
-import { api } from "@/convex/_generated/api";
+import type { SharedCollectionData } from "@/components/feed/types";
 import { formatCompact, formatRelative } from "@/lib/format";
 
 export default function SharedCollection() {
   const { collectionId } = useParams();
   // Malformed ids are handled server-side: the query returns null and the page
   // below says "not available" instead of crashing on argument validation.
-  const collection = useQuery(
-    api.collections.shared,
-    collectionId ? { collectionId } : "skip",
+  const collection = useApiQuery<SharedCollectionData | null>(
+    collectionId ? `/api/shared/${collectionId}` : null,
   );
 
   return (
@@ -104,7 +103,11 @@ export default function SharedCollection() {
                         GitHub
                       </a>
                     </div>
-                    <TopicChips topics={item.topics} count={6} className="mt-3" />
+                    <TopicChips
+                      topics={item.topics}
+                      count={6}
+                      className="mt-3"
+                    />
                   </li>
                 );
               })}

@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useCallback } from "react";
+import {
+  apiFetch,
+  revalidateAll,
+  useApiMutation,
+  useApiQuery,
+} from "@/lib/api";
 import { motion } from "framer-motion";
 import { Copy, Globe, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,35 +22,89 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
+import type {
+  CollectionItem,
+  LibraryData,
+  SharedCollectionData,
+} from "@/components/feed/types";
 import { errorText } from "@/lib/format";
 
 export default function Collections() {
-  const collections = useQuery(api.collections.mine);
-  const saved = useQuery(api.feed.library, { kind: "saved" });
-  const create = useMutation(api.collections.create);
-  const update = useMutation(api.collections.update);
-  const addProject = useMutation(api.collections.addProject);
-  const removeProject = useMutation(api.collections.removeProject);
-  const removeCollection = useMutation(api.collections.remove);
+  const collections = useApiQuery<CollectionItem[]>("/api/collections");
+  const saved = useApiQuery<LibraryData>("/api/feed/library?kind=saved");
+  const create = useApiMutation<
+    { name: string; description?: string },
+    { _id: string }
+  >("/api/collections");
+  const update = useCallback(
+    (args: {
+      collectionId: string;
+      name?: string;
+      description?: string;
+      isPublic?: boolean;
+    }) => {
+      const { collectionId, ...body } = args;
+      return apiFetch<{ _id: string }>(`/api/collections?id=${collectionId}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }).then((result) => {
+        revalidateAll();
+        return result;
+      });
+    },
+    [],
+  );
+  const addProject = useCallback(
+    (args: { collectionId: string; repoId: number }) =>
+      apiFetch<{ _id: string }>(
+        `/api/collections/${args.collectionId}/projects`,
+        {
+          method: "POST",
+          body: JSON.stringify({ repoId: args.repoId }),
+        },
+      ).then((result) => {
+        revalidateAll();
+        return result;
+      }),
+    [],
+  );
+  const removeProject = useCallback(
+    (args: { collectionId: string; repoId: number }) =>
+      apiFetch<{ _id: string }>(
+        `/api/collections/${args.collectionId}/projects?repoId=${args.repoId}`,
+        { method: "DELETE" },
+      ).then((result) => {
+        revalidateAll();
+        return result;
+      }),
+    [],
+  );
+  const removeCollection = useCallback(
+    (args: { collectionId: string }) =>
+      apiFetch<{ _id: string }>(`/api/collections?id=${args.collectionId}`, {
+        method: "DELETE",
+      }).then((result) => {
+        revalidateAll();
+        return result;
+      }),
+    [],
+  );
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<Id<"collections"> | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
 
   // The owner can open their own collection even before it is public.
-  const detail = useQuery(
-    api.collections.shared,
-    editing ? { collectionId: editing } : "skip",
+  const detail = useApiQuery<SharedCollectionData | null>(
+    editing ? `/api/shared/${editing}` : null,
   );
   const current = collections?.find((collection) => collection._id === editing);
 
   const openEditor = (collection: {
-    _id: Id<"collections">;
+    _id: string;
     name: string;
     description: string | null;
   }) => {
@@ -139,7 +199,7 @@ export default function Collections() {
           </Button>
         </form>
 
-        {collections === undefined ? (
+        {!collections ? (
           <Loading label="Loading collections…" />
         ) : collections.length === 0 ? (
           <div className="py-20 text-center">

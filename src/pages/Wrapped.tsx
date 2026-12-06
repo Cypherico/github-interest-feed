@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "convex/react";
+import { useApiQuery } from "@/lib/api";
 import { motion } from "framer-motion";
 
 import { AppHeader } from "@/components/app-header";
 import { Loading } from "@/components/feed/loading";
 import { Button } from "@/components/ui/button";
-import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
+import type { WrappedData } from "@/components/feed/types";
 import { formatCompact } from "@/lib/format";
 
 function Stat({
@@ -31,7 +31,7 @@ function Stat({
 }
 
 export default function Wrapped() {
-  const data = useQuery(api.collections.wrapped);
+  const data = useApiQuery<WrappedData>("/api/wrapped");
   const { user } = useAuth();
   const [copied, setCopied] = useState(false);
 
@@ -71,12 +71,14 @@ export default function Wrapped() {
               {copied ? "Link copied" : "Copy link"}
             </Button>
             <Button asChild variant="outline">
-              <Link to={user ? `/u/${user._id}` : "/feed"}>Your public shelf</Link>
+              <Link to={user ? `/u/${user._id}` : "/feed"}>
+                Your public shelf
+              </Link>
             </Button>
           </div>
         </div>
 
-        {data === undefined ? (
+        {!data ? (
           <Loading label="Counting your year…" />
         ) : data.totalRated === 0 && data.imported === 0 ? (
           <div className="py-20 text-center">
@@ -118,7 +120,9 @@ export default function Wrapped() {
               />
               <Stat
                 label="Topics you loved"
-                value={data.topTopics.length > 0 ? data.topTopics.join(", ") : "—"}
+                value={
+                  data.topTopics.length > 0 ? data.topTopics.join(", ") : "—"
+                }
                 note="From your highest-rated projects"
               />
               <Stat

@@ -1,14 +1,15 @@
 import { useCallback } from "react";
-import { useMutation } from "convex/react";
 import { toast } from "sonner";
 
-import { api } from "@/convex/_generated/api";
+import { apiFetch, revalidateAll, useApiMutation } from "@/lib/api";
 import { errorText } from "@/lib/format";
 
 /** Rate and un-rate projects; shared by the dashboard and the catalog. */
 export function useRatings() {
-  const setRating = useMutation(api.feed.setRating);
-  const clearRating = useMutation(api.feed.clearRating);
+  const setRating = useApiMutation<
+    { repoId: number; value: number },
+    { value: number }
+  >("/api/ratings");
 
   const rate = useCallback(
     (repoId: number, value: number) => {
@@ -19,14 +20,13 @@ export function useRatings() {
     [setRating],
   );
 
-  const clear = useCallback(
-    (repoId: number) => {
-      void clearRating({ repoId }).catch((error) =>
-        toast.error(errorText(error)),
-      );
-    },
-    [clearRating],
-  );
+  const clear = useCallback((repoId: number) => {
+    void apiFetch<{ ok: boolean }>(`/api/ratings?repoId=${repoId}`, {
+      method: "DELETE",
+    })
+      .then(() => revalidateAll())
+      .catch((error) => toast.error(errorText(error)));
+  }, []);
 
   return { rate, clear };
 }

@@ -90,9 +90,20 @@ Cards are taller than the viewport and render image + README inline, so the feed
 # Development
 
 ```sh
-bun install
-bun run dev            # starts the Vite dev server
+bun install            # or: npm install
+bun run dev            # frontend only
+vercel dev             # frontend + api/ functions (needs DATABASE_URL in .env)
 ```
+
+# Deploying
+
+Vercel + Neon is the supported path, and it needs no special settings:
+
+1. Import the repo in Vercel with the defaults (Vite preset: build `npm run build`, output `dist`).
+2. In the Vercel project: **Storage → Connect → Neon**, all defaults. This sets `DATABASE_URL`.
+3. Deploy. The first API request creates all tables automatically — there is no migration step.
+
+Optional environment variables: `GITHUB_TOKEN` (higher GitHub rate limits for discovery and ingestion), `RESEND_API_KEY` and `RESEND_FROM` (email sign-in codes — without them guest sign-in works and email sign-in says it is not set up), `CRON_SECRET` (locks the two daily cron routes to Vercel Cron). `vercel.json` schedules the daily star-snapshot refresh and star-history prune.
 
 # Contributing
 

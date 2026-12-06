@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useAction } from "convex/react";
+import { useApiMutation } from "@/lib/api";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api } from "@/convex/_generated/api";
 import { errorText } from "@/lib/format";
 
 /**
@@ -15,7 +14,10 @@ import { errorText } from "@/lib/format";
 export function StarsImport() {
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
-  const importStars = useAction(api.github.importStars);
+  const importStars = useApiMutation<
+    { username: string },
+    { imported: number; total: number; skipped: number }
+  >("/api/github/stars");
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
