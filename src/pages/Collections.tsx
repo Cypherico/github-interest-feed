@@ -54,7 +54,7 @@ export default function Collections() {
   };
 
   const shareLink = (collectionId: string) =>
-    `${window.location.origin}/c/${collectionId}`;
+    `${window.location.origin}${import.meta.env.BASE_URL}c/${collectionId}`;
 
   const copyLink = (collectionId: string) => {
     void navigator.clipboard

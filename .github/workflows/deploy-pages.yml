@@ -1,0 +1,91 @@
+name: Deploy to GitHub Pages
+
+# GitHub Pages hosts the static Vite build. The Convex backend is not hosted
+# here: the browser talks to the deployment named by VITE_CONVEX_URL.
+#
+# One-time setup in the repository settings:
+#   1. Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+#   2. Settings -> Secrets and variables -> Actions -> Variables:
+#      VITE_CONVEX_URL = the deployment URL from your local .env.local.
+#      (A secret with the same name also works.)
+#
+# Without step 1 the build still runs, but the deploy job fails until Pages is
+# enabled; re-run this workflow afterwards. Without step 2 the site still
+# publishes, but shows a short setup screen instead of the feed.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Work out the base path
+        run: |
+          # Project sites are served from https://<owner>.github.io/<repo>/;
+          # user sites (<owner>.github.io) from the domain root.
+          repo_name="${GITHUB_REPOSITORY#*/}"
+          owner="${GITHUB_REPOSITORY%%/*}"
+          if [ "$repo_name" = "$owner.github.io" ]; then
+            base_path="/"
+          else
+            base_path="/$repo_name/"
+          fi
+          echo "VITE_BASE_PATH=$base_path" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          # Vite bakes this in at build time. A repository variable is enough
+          # because the deployment URL is public (it ships in the JS bundle);
+          # the secret fallback keeps setups that stored it as a secret working.
+          VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL || secrets.VITE_CONVEX_URL }}
+        run: |
+          if [ -z "$VITE_CONVEX_URL" ]; then
+            echo "::warning title=Convex URL missing::Set the VITE_CONVEX_URL repository variable to the deployment URL from .env.local. The site is built but shows a setup screen until it is set."
+          fi
+          npm run build
+
+      - name: Add the SPA fallback
+        run: |
+          # Deep links (/feed, /c/<id>, ...) are client-side routes. Serving
+          # the app as 404 keeps those URLs working on GitHub Pages.
+          cp dist/index.html dist/404.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

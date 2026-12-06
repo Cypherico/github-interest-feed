@@ -4,8 +4,14 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import { defineConfig } from "vite";
 
+// GitHub Pages serves project sites from https://<owner>.github.io/<repo>/, so
+// deployed builds need a matching base path. The Pages workflow sets
+// VITE_BASE_PATH from the deploy target; local dev keeps serving from `/`.
+const basePath = process.env.VITE_BASE_PATH ?? "/";
+
 // https://vite.dev/config/
 export default defineConfig({
+  base: basePath.endsWith("/") ? basePath : `${basePath}/`,
   plugins: [react(), vlyPlugin(), tailwindcss()],
   resolve: {
     alias: {
