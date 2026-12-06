@@ -103,12 +103,12 @@ Client environment variables (`CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL`) are projec
 
 GitHub Pages serves the static build. Nothing runs locally: the build and deploy happen in GitHub Actions.
 
-1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-   The workflow cannot do this itself — its token is not a repository administrator — so it is a one-time click.
-2. **Give the build its backend URL.** Edit `convex-url.txt` in the repository (GitHub's web editor is enough) and paste the Convex deployment URL from the dashboard's _Settings → Deployment URL_. Commit — the commit deploys by itself. The `VITE_CONVEX_URL` repository variable works too and wins if both are set.
-3. **Or do nothing:** without the URL the site still publishes, in setup mode — one page explaining what is missing, instead of a 404.
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.** The workflow cannot do this itself — its token is not a repository administrator — so it is a one-time click.
+2. **Connect a Convex backend — the complete path.** On the deployment page in the [Convex dashboard](https://dashboard.convex.dev), generate a production deploy key under _Settings → Deploy Keys_, allowing code deploys and environment-variable reads and writes, and save it as the `CONVEX_DEPLOY_KEY` Actions secret. The workflow then pushes `src/convex/*`, creates the deployment's auth signing keys on its first run, and bakes the deployment URL into the site.
+3. **Or point at a backend that already exists.** A deployment URL in the `VITE_CONVEX_URL` Actions variable, or in `convex-url.txt` (committed), makes the build talk to that deployment without deploying anything. A deploy key wins when more than one is set.
+4. **Or do nothing:** without any of them the site still publishes, in setup mode — one page explaining what is missing, instead of a 404.
 
-The deployment URL is public — it ships in the JavaScript bundle — so committing it is fine. It must be `https://<deployment>.convex.cloud`; a local backend (`http://127.0.0.1:3210`) cannot be reached from the published site.
+URLs must be `https://<deployment>.convex.cloud`; a local backend (`http://127.0.0.1:3210`) cannot be reached from the published site. The URL is public — it ships in the JavaScript bundle — so it is safe in the variable, the file or the deploy key. A fresh backend signs users in as guests straight away; email sign-in codes go through the Freebuff integrations gateway, so they need `VL Y_INTEGRATION_KEY` on that deployment. `GITHUB_TOKEN` on the deployment is optional, for higher GitHub API rate limits.
 
 # Contributing
 

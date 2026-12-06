@@ -1,6 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
-import { Wordmark } from "@/components/wordmark";
+import { BackendSetup } from "@/pages/BackendSetup";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
@@ -92,78 +92,11 @@ class RootErrorBoundary extends React.Component<
   }
 }
 
-// A static build (GitHub Pages) has no .env.local, so the deployment URL is
-// passed in from CI. Without it there is no backend to talk to, so show how to
-// finish setup instead of crashing on the first paint.
+// A static build (GitHub Pages) has no local environment, so the deployment
+// URL is passed in from CI. Without it there is no backend to talk to, so show
+// what is missing instead of crashing on the first paint.
 const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
 const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
-
-function MissingBackend() {
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-6">
-          <Wordmark />
-          <span className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
-            GitHub Pages
-          </span>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-3xl px-6 pt-16 pb-20 sm:pt-24">
-        <p className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
-          Preview build · backend not connected
-        </p>
-        <h1 className="mt-5 max-w-xl text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-4xl">
-          This site is live. The feed needs its backend.
-        </h1>
-        <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted-foreground">
-          Gitbook&rsquo;s projects, accounts and ratings live in Convex, a
-          separate cloud backend. This build was published without its
-          deployment URL, so the page loads but the feed cannot.
-        </p>
-
-        <ol className="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
-          <li className="bg-background p-5">
-            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
-              01
-            </span>
-            <h2 className="mt-3 text-sm font-medium">
-              Copy the deployment URL
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              In your Convex dashboard, open the project and copy Settings →
-              Deployment URL. It looks like:
-            </p>
-            <code className="mt-2 block truncate font-mono text-[12px] text-foreground">
-              https://name.convex.cloud
-            </code>
-          </li>
-          <li className="bg-background p-5">
-            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
-              02
-            </span>
-            <h2 className="mt-3 text-sm font-medium">Commit it here</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Paste it into{" "}
-              <code className="font-mono text-[12px] text-foreground">
-                convex-url.txt
-              </code>{" "}
-              in this repository and commit. The deploy runs by itself — no
-              local setup.
-            </p>
-          </li>
-        </ol>
-
-        <p className="mt-6 max-w-xl text-xs leading-relaxed text-muted-foreground">
-          The <code className="font-mono text-foreground">VITE_CONVEX_URL</code>{" "}
-          repository variable works too and wins if both are set. The URL is
-          public — it ships in the JavaScript bundle — so committing it is fine.
-        </p>
-      </main>
-    </div>
-  );
-}
 
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const location = useLocation();
@@ -270,7 +203,7 @@ createRoot(document.getElementById("root")!).render(
           <Toaster />
         </ConvexAuthProvider>
       ) : (
-        <MissingBackend />
+        <BackendSetup />
       )}
     </RootErrorBoundary>
   </StrictMode>,

@@ -5,20 +5,26 @@ name: Deploy to GitHub Pages
 # through the deployment URL that is baked in at build time.
 #
 # Nothing here needs a local environment: this workflow is the whole build and
-# deploy, and each setting below is a click or an edit on GitHub itself.
+# deploy, and every setting below is a click or a secret on GitHub itself.
 #
 # One-time setup in the repository settings:
 #   1. Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
-#   2. Give the build the Convex deployment URL, either way:
-#        a. edit convex-url.txt here on GitHub and commit it — the commit
-#           deploys by itself; or
-#        b. Settings -> Secrets and variables -> Actions -> Variables:
-#           VITE_CONVEX_URL = https://<deployment>.convex.cloud.
+#   2. Connect a Convex backend, either way:
+#        a. the complete path: add a Convex production deploy key (in the
+#           dashboard, on the deployment: Settings -> Deploy Keys, allowed to
+#           deploy code and to read and write environment variables) as the
+#           CONVEX_DEPLOY_KEY Actions secret. This workflow then pushes
+#           src/convex/* to that deployment, creates its auth signing keys on
+#           the first run, and bakes its URL into the site; or
+#        b. the frontend-only path: the VITE_CONVEX_URL Actions variable, or
+#           the URL committed in convex-url.txt, points the build at a
+#           deployment that is already provisioned elsewhere.
 #      The deployment URL is public (it ships in the JavaScript bundle), so
-#      committing it is fine. The variable wins if both are set.
+#      none of the three is a secret in the usual sense. A deploy key wins
+#      when more than one is set.
 #   3. Without either, this workflow still publishes the site, in setup mode:
-#      one page that says the backend is missing instead of a blank 404.
-#      Add the URL and push (or re-run) to turn it into the app.
+#      one page that says the backend is missing, instead of a blank 404.
+#      Connect it and push to publish the app.
 #
 # This workflow cannot enable Pages by itself: POST /repos/{repo}/pages
 # returns 403 "Resource not accessible by integration" for GITHUB_TOKEN,
@@ -44,8 +50,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # The repository variable, if it is set. The resolve step below reads
-      # convex-url.txt only when this is empty.
+      # The frontend-only fallback: the deployment URL, if it is set.
       VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
     steps:
       - name: Checkout
@@ -60,7 +65,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Work out the base path
+      - name: Work out the Pages address
         run: |
           # Project sites are served from https://<owner>.github.io/<repo>/;
           # user sites (<owner>.github.io) from the domain root.
@@ -68,34 +73,71 @@ jobs:
           owner="${GITHUB_REPOSITORY%%/*}"
           if [ "$repo_name" = "$owner.github.io" ]; then
             base_path="/"
+            site_url="https://$owner.github.io"
           else
             base_path="/$repo_name/"
+            site_url="https://$owner.github.io/$repo_name"
           fi
           echo "VITE_BASE_PATH=$base_path" >> "$GITHUB_ENV"
+          echo "SITE_URL=$site_url" >> "$GITHUB_ENV"
 
       - name: Resolve the Convex URL
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: |
-          # The variable wins; convex-url.txt is the copy a repository owner
-          # can edit in the browser without any local setup.
+          # A deploy key picks the deployment and deploys it below, so it
+          # supplies the URL itself. Without one, the frontend can still be
+          # pointed at a deployment that is already provisioned.
+          if [ -n "$CONVEX_DEPLOY_KEY" ]; then
+            echo "Using the deployment selected by CONVEX_DEPLOY_KEY."
+            exit 0
+          fi
           url="${VITE_CONVEX_URL:-}"
           if [ -z "$url" ] && [ -f convex-url.txt ]; then
             url="$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' convex-url.txt | head -n 1 | tr -d '[:space:]')"
           fi
           if [ -z "$url" ]; then
-            echo "::warning title=Convex backend not connected::Publishing in setup mode. Add the deployment URL to convex-url.txt (or the VITE_CONVEX_URL repository variable) and push to publish the app."
+            echo "::warning title=Convex backend not connected::Publishing in setup mode. Set CONVEX_DEPLOY_KEY to deploy the backend, or VITE_CONVEX_URL / convex-url.txt for a backend that already exists, then push."
             exit 0
           fi
           url="${url%/}"
-          case "$url" in
-            https://*.convex.cloud) ;;
-            *)
-              echo "::error title=Convex URL invalid::VITE_CONVEX_URL must be the https://<deployment>.convex.cloud URL from your Convex dashboard, not a local backend."
-              exit 1
-              ;;
-          esac
+          if ! printf '%s' "$url" | grep -Eq '^https://[a-z0-9-]+\.convex\.cloud$'; then
+            echo "::error title=Convex URL invalid::Expected the deployment URL from the Convex dashboard, https://<deployment>.convex.cloud; a local backend cannot be reached from the published site."
+            exit 1
+          fi
           echo "VITE_CONVEX_URL=$url" >> "$GITHUB_ENV"
 
+      - name: Deploy the backend and build
+        id: backend
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          if [ -z "$CONVEX_DEPLOY_KEY" ]; then
+            echo "deployed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Pushes src/convex/* to the deployment and runs the site build
+          # with the deployment URL in VITE_CONVEX_URL.
+          npx convex deploy --yes --cmd 'npm run build' --cmd-url-env-var-name VITE_CONVEX_URL
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Initialize the deployment's auth keys
+        if: steps.backend.outputs.deployed == 'true'
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          # Convex Auth signs its own sessions, so a fresh deployment needs a
+          # signing keypair. Generate one only when the deployment has none:
+          # rotating a live one would sign every current user out.
+          if npx convex env list --names-only | grep -qx 'JWT_PRIVATE_KEY'; then
+            echo "The deployment already has its auth keys; leaving them alone."
+            exit 0
+          fi
+          node .github/scripts/create-auth-keys.mjs
+          npx convex env set SITE_URL "$SITE_URL"
+
       - name: Build
+        if: steps.backend.outputs.deployed != 'true'
         run: npm run build
 
       - name: Add the SPA fallback
