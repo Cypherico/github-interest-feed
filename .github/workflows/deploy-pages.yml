@@ -9,9 +9,14 @@ name: Deploy to GitHub Pages
 #      VITE_CONVEX_URL = the deployment URL from your local .env.local.
 #      (A secret with the same name also works.)
 #
-# Without step 1 the build still runs, but the deploy job fails until Pages is
-# enabled; re-run this workflow afterwards. Without step 2 the site still
-# publishes, but shows a short setup screen instead of the feed.
+# Without step 1 the build still runs, but the deploy job stops with
+# "Failed to create deployment (status: 404) ... Ensure GitHub Pages has been
+# enabled". Without step 2 the site publishes, but shows a setup screen.
+#
+# Neither step can be done by this workflow: POST /repos/{repo}/pages and
+# POST /repos/{repo}/actions/variables both return 403 "Resource not
+# accessible by integration" for GITHUB_TOKEN (it has pages: write, but not
+# repository administration). Only an owner/admin in Settings can do them.
 
 on:
   push:
@@ -34,27 +39,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Try to enable Pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Best effort: create the Pages site (source: GitHub Actions) with the
-          # workflow token. This usually needs repository administration, which
-          # GITHUB_TOKEN does not have, so a refusal is expected and harmless:
-          # enable Pages once in Settings and re-run this workflow.
-          status=$(curl -sS -o /tmp/pages.json -w '%{http_code}' -X POST \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/json" \
-            -d '{"build_type":"workflow"}' || true)
-          body=$(tr -d '\r\n' < /tmp/pages.json 2>/dev/null || true)
-          case "$status" in
-            201) echo "::notice title=Pages API::Created the Pages site (build_type: workflow)." ;;
-            409) echo "::notice title=Pages API::The Pages site already exists." ;;
-            *) echo "::warning title=Pages API::POST /pages returned $status: $body" ;;
-          esac
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -76,48 +60,6 @@ jobs:
             base_path="/$repo_name/"
           fi
           echo "VITE_BASE_PATH=$base_path" >> "$GITHUB_ENV"
-
-      - name: Check the Convex URL setting
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL || secrets.VITE_CONVEX_URL }}
-          VITE_CONVEX_URL_VAR: ${{ vars.VITE_CONVEX_URL }}
-        run: |
-          if [ -z "$VITE_CONVEX_URL" ]; then
-            probe=$(curl -sS -o /tmp/probe.json -w '%{http_code}' -X POST \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/variables" \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              -H "Content-Type: application/json" \
-              -d '{"name":"PAGES_API_PROBE","value":"probe"}' || true)
-            probe_body=$(tr -d '\r\n' < /tmp/probe.json 2>/dev/null || true)
-            echo "::warning title=VITE_CONVEX_URL::Missing from repository variables and secrets. Writing a repository variable returned $probe: $probe_body"
-            if [ "$probe" = "201" ]; then
-              curl -sS -o /dev/null -X DELETE \
-                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/variables/PAGES_API_PROBE" \
-                -H "Authorization: Bearer $GH_TOKEN" \
-                -H "Accept: application/vnd.github+json" || true
-            fi
-            exit 0
-          fi
-          echo "::notice title=VITE_CONVEX_URL::Configured for this build."
-          if [ -n "$VITE_CONVEX_URL_VAR" ]; then
-            exit 0
-          fi
-          # The URL came from a secret. Mirror it into a repository variable so
-          # the setting the site asks for exists. The value is public (it ships
-          # in the JS bundle), and it is never echoed to the logs.
-          status=$(curl -sS -o /tmp/variable.json -w '%{http_code}' -X POST \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/variables" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/json" \
-            --data "{\"name\":\"VITE_CONVEX_URL\",\"value\":\"$VITE_CONVEX_URL\"}" || true)
-          if [ "$status" = "201" ]; then
-            echo "::notice title=VITE_CONVEX_URL::Mirrored the existing secret into a repository variable."
-          else
-            echo "::warning title=VITE_CONVEX_URL::Could not create the repository variable (HTTP $status): $(cat /tmp/variable.json 2>/dev/null)"
-          fi
 
       - name: Build
         env:
