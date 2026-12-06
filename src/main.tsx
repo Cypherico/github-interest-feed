@@ -1,8 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
-import { ConvexAuthProvider } from "@convex-dev/auth/react";
-import { ConvexReactClient } from "convex/react";
 import React, { StrictMode, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
@@ -18,14 +16,6 @@ const SharedCollection = lazy(() => import("./pages/SharedCollection.tsx"));
 const Profile = lazy(() => import("./pages/Profile.tsx"));
 const Wrapped = lazy(() => import("./pages/Wrapped.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
-// The setup page is only ever rendered when there is no backend, so it
-// lives in its own chunk: a configured build never sends it to a visitor.
-const BackendSetup = lazy(() =>
-  import("@/pages/BackendSetup").then((module) => ({
-    default: module.BackendSetup,
-  })),
-);
-
 // Simple loading fallback for route transitions
 function RouteLoading() {
   return (
@@ -98,12 +88,6 @@ class RootErrorBoundary extends React.Component<
   }
 }
 
-// A static build (GitHub Pages) has no local environment, so the deployment
-// URL is passed in from CI. Without it there is no backend to talk to, so show
-// what is missing instead of crashing on the first paint.
-const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
-const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
-
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   return (
@@ -140,79 +124,68 @@ createRoot(document.getElementById("root")!).render(
       <ToolbarErrorBoundary>
         <VlyToolbar />
       </ToolbarErrorBoundary>
-      {convex ? (
-        <ConvexAuthProvider client={convex}>
-          <BrowserRouter basename={import.meta.env.BASE_URL}>
-            <RouteSyncer />
-            <RouteErrorBoundary>
-              <Suspense fallback={<RouteLoading />}>
-                <Routes>
-                  <Route path="/" element={<Landing />} />
-                  <Route
-                    path="/auth"
-                    element={<AuthPage redirectAfterAuth="/feed" />}
-                  />
-                  <Route
-                    path="/feed"
-                    element={
-                      <RequireAuth
-                        title="Sign in to open your feed"
-                        description="Your discovery feed is built from your own ratings."
-                      >
-                        <Feed />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="/dashboard"
-                    element={
-                      <RequireAuth
-                        title="Sign in to open your dashboard"
-                        description="Your totals, your library and the topics steering your feed live here."
-                      >
-                        <Dashboard />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="/collections"
-                    element={
-                      <RequireAuth
-                        title="Sign in to see your collections"
-                        description="Curated shelves of projects, shareable by link."
-                      >
-                        <Collections />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="/wrapped"
-                    element={
-                      <RequireAuth
-                        title="Sign in to see your year"
-                        description="Your ratings, your taste, in review."
-                      >
-                        <Wrapped />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="/c/:collectionId"
-                    element={<SharedCollection />}
-                  />
-                  <Route path="/u/:userId" element={<Profile />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </Suspense>
-            </RouteErrorBoundary>
-          </BrowserRouter>
-          <Toaster />
-        </ConvexAuthProvider>
-      ) : (
-        <Suspense fallback={<RouteLoading />}>
-          <BackendSetup />
-        </Suspense>
-      )}
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <RouteSyncer />
+        <RouteErrorBoundary>
+          <Suspense fallback={<RouteLoading />}>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route
+                path="/auth"
+                element={<AuthPage redirectAfterAuth="/feed" />}
+              />
+              <Route
+                path="/feed"
+                element={
+                  <RequireAuth
+                    title="Sign in to open your feed"
+                    description="Your discovery feed is built from your own ratings."
+                  >
+                    <Feed />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/dashboard"
+                element={
+                  <RequireAuth
+                    title="Sign in to open your dashboard"
+                    description="Your totals, your library and the topics steering your feed live here."
+                  >
+                    <Dashboard />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/collections"
+                element={
+                  <RequireAuth
+                    title="Sign in to see your collections"
+                    description="Curated shelves of projects, shareable by link."
+                  >
+                    <Collections />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/wrapped"
+                element={
+                  <RequireAuth
+                    title="Sign in to see your year"
+                    description="Your ratings, your taste, in review."
+                  >
+                    <Wrapped />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/c/:collectionId" element={<SharedCollection />} />
+              <Route path="/u/:userId" element={<Profile />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
+      </BrowserRouter>
+      <Toaster />
     </RootErrorBoundary>
   </StrictMode>,
 );

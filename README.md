@@ -59,7 +59,6 @@ Sign up or log in with an email code, or start rating immediately as a guest. Ei
 # Architecture
 
 - **Frontend:** Vite · React 19 · React Router v7 (import from `react-router`) · Tailwind CSS v4 · shadcn/ui · Lucide icons · Framer Motion · sonner
-- **Backend & database:** Convex (queries, mutations, actions) with Convex Auth (email OTP + anonymous guest sessions)
 - **Package manager:** Bun
 
 All source lives under `src/`:
@@ -68,14 +67,13 @@ All source lives under `src/`:
 | ---------------- | ------------------------------------------------------------------------------- |
 | `src/pages`      | Landing, Feed (Explore), Dashboard (Saved), Collections, Profile, Wrapped, Auth |
 | `src/components` | App chrome (`app-header`, `wordmark`), feed cards, shadcn primitives in `ui/`   |
-| `src/convex`     | Schema, feed ranking (`feed.ts`), GitHub ingestion (`github.ts`), auth          |
 | `src/lib`        | Safe Markdown renderer for READMEs, formatting helpers                          |
 
 # Implementation
 
 ## Where projects come from
 
-A shared Convex catalog stores repositories discovered through GitHub's search API (topic searches across a wide topic list, with rotating star bands so both small and famous projects surface). READMEs are pulled from GitHub's raw host — outside the API rate limit — and their embedded screenshots are extracted and kept with the repo, so cards can show a hero image without hot-linking a guess.
+A shared catalog stores repositories discovered through GitHub's search API (topic searches across a wide topic list, with rotating star bands so both small and famous projects surface). READMEs are pulled from GitHub's raw host — outside the API rate limit — and their embedded screenshots are extracted and kept with the repo, so cards can show a hero image without hot-linking a guess.
 
 ## The ranking pipeline
 
@@ -93,29 +91,11 @@ Cards are taller than the viewport and render image + README inline, so the feed
 
 ```sh
 bun install
-bunx convex dev        # starts the Convex backend and runs codegen
 bun run dev            # starts the Vite dev server
 ```
-
-Client environment variables (`CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL`) are project-specific. The Convex deployment carries its own secrets (auth keys, and optionally `GITHUB_TOKEN` for higher GitHub API rate limits).
-
-# Deploying
-
-GitHub Pages serves the static build. Nothing runs locally: the build and deploy happen in GitHub Actions.
-
-1. **Settings → Pages → Build and deployment → Source: GitHub Actions.** The workflow cannot do this itself — its token is not a repository administrator — so it is a one-time click.
-2. **Connect a Convex backend — the complete path.** On the deployment page in the [Convex dashboard](https://dashboard.convex.dev), generate a production deploy key under _Settings → Deploy Keys_, allowing code deploys and environment-variable reads and writes, and save it as the `CONVEX_DEPLOY_KEY` Actions secret, then re-run **Actions → Deploy to GitHub Pages** — a new secret does not start a run by itself. The workflow pushes `src/convex/*`, creates the deployment's auth signing keys on its first run, sets the deployment's `SITE_URL`, and bakes the deployment URL into the site.
-3. **Or point at a backend that already exists.** A deployment URL in the `VITE_CONVEX_URL` Actions variable, or in `convex-url.txt` (committed), makes the build talk to that deployment without deploying anything. A deploy key wins when more than one is set.
-4. **Or do nothing:** without any of them the site still publishes, in setup mode — one page explaining what is missing, instead of a 404.
-
-URLs must be `https://<deployment>.convex.cloud`; a local backend (`http://127.0.0.1:3210`) cannot be reached from the published site. The URL is public — it ships in the JavaScript bundle — so it is safe in the variable, the file or the deploy key. A fresh backend signs users in as guests straight away; email sign-in codes go through the Freebuff integrations gateway, so they need `VL Y_INTEGRATION_KEY` on that deployment. `GITHUB_TOKEN` on the deployment is optional, for higher GitHub API rate limits.
 
 # Contributing
 
 PRs and issues are welcome. The conventions that keep this codebase coherent:
-
-**Auth** — the Convex auth files (`src/convex/auth.ts`, `auth.config.ts`, `auth/emailOtp.ts`) are fixed; don't modify them. Use `useAuth` from `@/hooks/use-auth` on the frontend and `getAuthUserId(ctx)` in every Convex function on the backend — the route guard is UX only, real authorization lives in the queries and mutations. New protected routes go behind `RequireAuth`, which explains the block and returns the user to the page they asked for.
-
-**Convex** — schema in `src/convex/schema.ts` with `schemaValidation: false`; use `Doc<"Table">` / `Id<"Table">` types, no return type validators, and handle null results. External calls (HTTP) belong in actions.
 
 **UI** — mobile responsive, always. No nested cards, no shadows — hairline borders instead. Spinners rather than skeleton loaders. Toasts via sonner for results and errors. Keep the theme in `src/index.css` tokens rather than hard-coding colors, and prefer the existing shadcn primitives in `src/components/ui`.
